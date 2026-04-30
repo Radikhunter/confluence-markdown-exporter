@@ -1,4 +1,4 @@
-"""Unit tests for confluence module URL resolution."""
+"""Unit tests for confluence module URL resolution and attachment naming."""
 
 from __future__ import annotations
 
@@ -6,7 +6,11 @@ from unittest.mock import patch
 
 import pytest
 
+from confluence_markdown_exporter.confluence import Attachment
 from confluence_markdown_exporter.confluence import Page
+from confluence_markdown_exporter.confluence import Space
+from confluence_markdown_exporter.confluence import User
+from confluence_markdown_exporter.confluence import Version
 
 
 class MockPage:
@@ -82,3 +86,62 @@ class TestPageFromUrl:
         assert result == "page"
         mock_from_id.assert_called_once_with(317425825, "https://wiki.example.com")
         mock_client.assert_not_called()
+
+
+class TestAttachmentExtension:
+    """Attachment extensions should prefer the original title over generic MIME."""
+
+    @staticmethod
+    def _attachment(*, title: str, media_type: str, comment: str = "") -> Attachment:
+        return Attachment(
+            base_url="https://wiki.example.com",
+            id="att-1",
+            title=title,
+            space=Space(
+                base_url="https://wiki.example.com",
+                key="TEST",
+                name="Test Space",
+                description="",
+                homepage=None,
+            ),
+            ancestors=[],
+            version=Version(
+                number=1,
+                by=User(
+                    account_id="user-1",
+                    username="tester",
+                    display_name="Tester",
+                    email="tester@example.com",
+                    public_name="Tester",
+                ),
+                when="2026-04-30T00:00:00.000Z",
+                friendly_when="just now",
+            ),
+            file_size=1,
+            media_type=media_type,
+            media_type_description="",
+            file_id="file-1",
+            collection_name="attachments",
+            download_link="/download/attachments/1/file",
+            comment=comment,
+        )
+
+    def test_uses_title_extension_for_octet_stream_yaml(self) -> None:
+        attachment = self._attachment(title="config.yaml", media_type="application/octet-stream")
+        assert attachment.extension == ".yaml"
+
+    def test_uses_title_extension_for_octet_stream_markdown(self) -> None:
+        attachment = self._attachment(title="README.md", media_type="application/octet-stream")
+        assert attachment.extension == ".md"
+
+    def test_keeps_mime_extension_when_specific(self) -> None:
+        attachment = self._attachment(title="document.bin", media_type="application/pdf")
+        assert attachment.extension == ".pdf"
+
+    def test_drawio_special_case_still_wins(self) -> None:
+        attachment = self._attachment(
+            title="Architecture.png",
+            media_type="image/png",
+            comment="draw.io preview",
+        )
+        assert attachment.extension == ".drawio.png"

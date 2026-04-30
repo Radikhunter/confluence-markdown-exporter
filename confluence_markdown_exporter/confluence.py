@@ -602,7 +602,16 @@ class Attachment(Document):
         if self.comment == "draw.io preview" and self.media_type == "image/png":
             return ".drawio.png"
 
-        return mimetypes.guess_extension(self.media_type) or ""
+        guessed_extension = mimetypes.guess_extension(self.media_type) or ""
+        title_extension = "".join(Path(self.title).suffixes)
+
+        # Some Confluence instances send generic MIME types like
+        # application/octet-stream for text attachments. In that case the
+        # filename title is more reliable than mimetypes' ".bin" fallback.
+        if title_extension and guessed_extension in {"", ".bin"}:
+            return title_extension
+
+        return guessed_extension
 
     @property
     def filename(self) -> str:
