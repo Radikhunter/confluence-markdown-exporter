@@ -139,3 +139,5 @@ dmypy.json
 .dolt/
 *.db
 .beads-credential-key
+sandbox/
+output/
